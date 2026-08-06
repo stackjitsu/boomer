@@ -23,8 +23,14 @@ $ sudo apt-get install libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev
 ```console
 $ nimble build
 $ ./boomer --help
-$ ./boomer          # to just start using
+$ ./boomer          # to just start using on X11/Xorg
 ```
+
+### Wayland / Hyprland
+
+Boomer currently supports X11/Xorg only. Native Wayland/Hyprland screen capture is not implemented.
+
+On Wayland, Boomer exits with a clear message instead of crashing. Use an X11/Xorg session for normal operation, or pass `--x11` only if you intentionally want to try the Xwayland backend.
 
 ## Developer Capabilities
 

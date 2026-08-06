@@ -175,11 +175,15 @@ proc xElevenErrorHandler(display: PDisplay, errorEvent: PXErrorEvent): cint{.cde
   discard XGetErrorText(display, errorEvent.error_code.cint, cast[cstring](addr errorMessage), CAPACITY)
   echo "X ELEVEN ERROR: ", $(cast[cstring](addr errorMessage))
 
+proc isWaylandSession(): bool =
+  getEnv("XDG_SESSION_TYPE") == "wayland" or existsEnv("WAYLAND_DISPLAY")
+
 proc main() =
   let boomerDir = getConfigDir() / "boomer"
   var configFile = boomerDir / "config"
   var windowed = false
   var delaySec = 0.0
+  var forceX11 = false
 
   # TODO(#95): Make boomer optionally wait for some kind of event (for example, key press)
   block:
@@ -193,7 +197,8 @@ proc main() =
       --new-config [filepath]   generate a new default config at [filepath]
   -c, --config <filepath>       use config at <filepath>
   -V, --version                 show the current version and exit
-  -w, --windowed                windowed mode instead of fullscreen"""
+  -w, --windowed                windowed mode instead of fullscreen
+      --x11                     force X11/GLX backend even when Wayland is detected"""
     var i = 1
     while i <= paramCount():
       let arg = paramStr(i)
@@ -231,6 +236,9 @@ proc main() =
       of "-w", "--windowed":
         asFlag():
           windowed = true
+      of "--x11":
+        asFlag():
+          forceX11 = true
       of "-h", "--help":
         asFlag():
           usageQuit()
@@ -256,6 +264,9 @@ proc main() =
         echo "Unknown flag `$#`" % [arg]
         usageQuit()
   sleep(floor(delaySec * 1000).int)
+
+  if not forceX11 and isWaylandSession():
+    quit "Wayland session detected. Boomer currently supports X11/Xorg only. Log into an X11 session, or use `boomer --x11` if you intentionally want to try the Xwayland backend."
 
   var config = defaultConfig
 
