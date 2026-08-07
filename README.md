@@ -28,9 +28,17 @@ $ ./boomer          # to just start using on X11/Xorg
 
 ### Wayland / Hyprland
 
-Boomer currently supports X11/Xorg only. Native Wayland/Hyprland screen capture is not implemented.
+Boomer currently supports X11/Xorg only for live zooming. Native Wayland/Hyprland screen capture is not implemented.
 
-On Wayland, Boomer exits with a clear message instead of crashing. Use an X11/Xorg session for normal operation, or pass `--x11` only if you intentionally want to try the Xwayland backend.
+On Wayland, Boomer exits with a clear message instead of crashing. Use an X11/Xorg session for normal live operation, or pass `--x11` only if you intentionally want to try the Xwayland backend.
+
+A static Hyprland/Wayland fallback is available:
+
+```console
+$ ./boomer --hyprland-static
+```
+
+It captures the screen with `grim` and opens it in `imv` for zooming/panning. This requires `grim` and `imv` and is not live magnification.
 
 ## Developer Capabilities
 

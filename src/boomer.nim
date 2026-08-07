@@ -1,4 +1,5 @@
 import os
+import osproc
 
 import navigation
 import screenshot
@@ -178,12 +179,41 @@ proc xElevenErrorHandler(display: PDisplay, errorEvent: PXErrorEvent): cint{.cde
 proc isWaylandSession(): bool =
   getEnv("XDG_SESSION_TYPE") == "wayland" or existsEnv("WAYLAND_DISPLAY")
 
+proc runAndWait(command: string, args: openArray[string]): int =
+  let process = startProcess(command, args = args, options = {poUsePath, poParentStreams})
+  try:
+    result = waitForExit(process)
+  finally:
+    close(process)
+
+proc runHyprlandStaticMode() =
+  if findExe("grim").len == 0:
+    quit "Hyprland static mode requires `grim` in PATH."
+  if findExe("imv").len == 0:
+    quit "Hyprland static mode requires `imv` in PATH."
+
+  let screenshotPath = getTempDir() / ("boomer-hyprland-static-" & $getCurrentProcessId() & ".png")
+  defer:
+    if fileExists(screenshotPath):
+      removeFile(screenshotPath)
+
+  echo "Capturing Hyprland screen with grim..."
+  let grimCode = runAndWait("grim", [screenshotPath])
+  if grimCode != 0:
+    quit "grim failed with exit code $#" % [$grimCode]
+
+  echo "Opening capture in imv. Use mouse wheel to zoom, drag/pan to move, q to quit."
+  let imvCode = runAndWait("imv", ["-f", "-s", "none", "-u", "nearest_neighbour", "-w", "boomer-hyprland-static", screenshotPath])
+  if imvCode != 0:
+    quit "imv failed with exit code $#" % [$imvCode]
+
 proc main() =
   let boomerDir = getConfigDir() / "boomer"
   var configFile = boomerDir / "config"
   var windowed = false
   var delaySec = 0.0
   var forceX11 = false
+  var hyprlandStatic = false
 
   # TODO(#95): Make boomer optionally wait for some kind of event (for example, key press)
   block:
@@ -198,6 +228,7 @@ proc main() =
   -c, --config <filepath>       use config at <filepath>
   -V, --version                 show the current version and exit
   -w, --windowed                windowed mode instead of fullscreen
+      --hyprland-static         static Hyprland/Wayland mode via grim + imv
       --x11                     force X11/GLX backend even when Wayland is detected"""
     var i = 1
     while i <= paramCount():
@@ -236,6 +267,9 @@ proc main() =
       of "-w", "--windowed":
         asFlag():
           windowed = true
+      of "--hyprland-static":
+        asFlag():
+          hyprlandStatic = true
       of "--x11":
         asFlag():
           forceX11 = true
@@ -265,8 +299,12 @@ proc main() =
         usageQuit()
   sleep(floor(delaySec * 1000).int)
 
+  if hyprlandStatic:
+    runHyprlandStaticMode()
+    return
+
   if not forceX11 and isWaylandSession():
-    quit "Wayland session detected. Boomer currently supports X11/Xorg only. Log into an X11 session, or use `boomer --x11` if you intentionally want to try the Xwayland backend."
+    quit "Wayland session detected. Boomer currently supports X11/Xorg only. Use `boomer --hyprland-static` for static capture mode, or `boomer --x11` if you intentionally want to try the Xwayland backend."
 
   var config = defaultConfig
 
