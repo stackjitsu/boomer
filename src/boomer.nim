@@ -376,6 +376,9 @@ proc main() =
     0, 0, attributes.width.cuint, attributes.height.cuint, 0,
     vi.depth, InputOutput, vi.visual,
     CWColormap or CWEventMask or CWOverrideRedirect or CWSaveUnder, addr swa)
+  discard XSync(display, 0)
+  if win == 0.Window:
+    quit "Failed to create X11 window. This backend is unreliable under Wayland/Xwayland; use `boomer --hyprland-static` on Hyprland."
 
   discard XMapWindow(display, win)
 
@@ -394,13 +397,18 @@ proc main() =
                           addr wmDeleteMessage, 1)
 
   var glc = glXCreateContext(display, vi, nil, GL_TRUE.cint)
-  discard glXMakeCurrent(display, win, glc)
+  if glc == nil:
+    quit "Failed to create GLX context. This backend is unreliable under Wayland/Xwayland; use `boomer --hyprland-static` on Hyprland."
+  if not glXMakeCurrent(display, win, glc).bool:
+    quit "Failed to activate GLX context. This backend is unreliable under Wayland/Xwayland; use `boomer --hyprland-static` on Hyprland."
 
   loadExtensions()
 
   var shaderProgram = newShaderProgram(vertexShader, fragmentShader)
 
   var screenshot = newScreenshot(display, trackingWindow)
+  if screenshot.image == nil:
+    quit "Failed to capture X11 screen. This is expected under Hyprland/Wayland; use `boomer --hyprland-static`."
   defer: screenshot.destroy(display)
 
   let w = screenshot.image.width.float32
